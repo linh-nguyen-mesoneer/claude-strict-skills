@@ -6,6 +6,7 @@ set -euo pipefail
 readonly SRC="${SKILLS_SRC:-$HOME/.claude/skills}"
 readonly DEST="$(cd "$(dirname "$0")" && pwd)/plugins/strict-workflow/skills"
 readonly SKILLS=(
+  jira-sprint-readiness
   planning-strict
   architecture-strict
   investigation-strict
