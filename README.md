@@ -4,7 +4,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 
 | Skill | Use |
 |---|---|
-| `jira-sprint-readiness` | Before sprint planning: check Jira tickets (key list, JQL, sprint, top-N backlog) against a Definition of Ready, flag open PO decisions (blocking / non-blocking), draft the PO questions; read-only on Jira, report in `docs/specs/sprint-readiness/` |
+| `jira-sprint-readiness` | Before sprint planning: check Jira tickets (key list, JQL, sprint, top-N backlog) against a Definition of Ready, flag open PO decisions (blocking / go-live blocking / non-blocking), draft the PO questions; read-only on Jira, report in `docs/specs/sprint-readiness/` |
 | `planning-strict` | Classify the task (feature / refactor / bug / architecture / investigation), route it, and write the TDD plan in `docs/plans/`, blocked on open questions |
 | `architecture-strict` | Design decision → options vs drivers → ADR in `docs/adr/`, accepted only by the user |
 | `investigation-strict` | Open question → hypotheses → evidence → report in `docs/investigations/` |

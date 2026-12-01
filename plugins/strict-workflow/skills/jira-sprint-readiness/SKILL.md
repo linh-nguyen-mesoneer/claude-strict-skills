@@ -30,7 +30,7 @@ Tickets that are already In Progress or have merged work are not backlog: when o
 
 - Project unknown and not inferable from the keys or the repo's CLAUDE.md/memory: ask once.
 - Atlassian cloudId: use the one from memory/CLAUDE.md if known, else `getAccessibleAtlassianResources` once.
-- Show the resolved list (key, type, summary, status) before the deep read when it came from a query, so a wrong JQL is caught early. More than 20 tickets: say so and ask whether to continue or narrow.
+- Show the resolved list (key, type, summary, status) before the deep read when it came from a query, so a wrong JQL is caught early. More than 20 tickets: say so and ask whether to continue or narrow. When you cannot ask (subagent, scheduled run), skip the pause and print the list at the top of the report.
 - Sub-tasks are judged through their parent unless the user listed them explicitly.
 
 ## Step 2 - Read each ticket fully
@@ -40,7 +40,7 @@ For each ticket fetch, in as few calls as possible:
 - **all comments** (`listJiraIssueComments`) - open questions and PO answers usually live there, and a later comment can override the description. Include `comment` in the search `fields` first and call `listJiraIssueComments` only for tickets whose comment count is above 0 or whose inline comments are truncated.
 - links in the text: Confluence pages, Figma (note presence; read only if a Figma tool is available and the UI is in doubt)
 
-Keep the payload small: pass an explicit `fields` list to the search instead of `view: evidence`/`full`, which bloat the response with avatars and icon URLs (~5–8k tokens per ticket). Custom fields (story points, acceptance criteria) have site-specific ids, so resolve them **before** the main search: fetch the first ticket once with `getJiraIssue` and `view: evidence` - its `customFields` are listed by name - or use the Atlassian `discover` tool to find a field-search operation (don't guess operation names). Put the ids you found into the main search's `fields`. If no story-points field shows up, mark check 10 "not verified" and say so; don't mark it ❌.
+Keep the payload small: pass an explicit `fields` list to the search instead of `view: evidence`/`full`, which bloat the response with avatars and icon URLs (~5–8k tokens per ticket). Custom fields (story points, acceptance criteria) have site-specific ids, so resolve them **before** the main search: fetch the first ticket once with `getJiraIssue` and `view: evidence` - its `customFields` are listed by name - or use the Atlassian `discover` tool to find a field-search operation (don't guess operation names). Put the ids you found into `fields` for the remaining tickets: for up to ~5 tickets, `getJiraIssue` per ticket with explicit `fields` is enough; for larger sets, one search with `fields`. If no story-points field shows up, mark check 10 "not verified" and say so; don't mark it ❌.
 
 **Dependencies.** Collect every ticket key mentioned in issuelinks, description and comments, then get their status in one `key in (...)` query. Jira link direction is often lost in the API (everything reads "relates to"), so treat any referenced ticket that is not Done as a dependency and list it with its status. A dependency mentioned only in text and not linked is a dev-side gap ("add Jira links").
 
@@ -77,7 +77,8 @@ Dependencies: a ticket that depends on another ticket in the same candidate set 
 Verdicts:
 - **Ready** - no ❌, no open PO decision; ⚠️ only on things the team can settle in refinement.
 - **Ready after refinement** - only dev-side gaps (estimate, technical approach, test data, dependency links, sequencing) and/or non-blocking PO decisions remain.
-- **Not ready** - any blocking PO decision, missing or untestable AC, or a blocking dependency.
+- **Ready to build, go-live blocked** - the build can start, but a blocking decision only matters before release (the "blocks go-live, not the build" case). Planning can take it in; the PO question has a deadline before release.
+- **Not ready** - a blocking PO decision the build depends on, missing or untestable AC, or a blocking dependency.
 - **Already started** - in progress or with merged work; report the gaps but don't count it as sprint-planning input.
 
 ## Step 5 - Output
