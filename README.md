@@ -4,6 +4,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 
 | Skill | Use |
 |---|---|
+| `jira-sprint-readiness` | Before sprint planning: check Jira tickets (key list, JQL, sprint, top-N backlog) against a Definition of Ready, flag open PO decisions (blocking / go-live blocking / non-blocking), draft the PO questions; read-only on Jira, report in `docs/specs/sprint-readiness/` |
 | `planning-strict` | Classify the task (feature / refactor / bug / architecture / investigation), route it, and write the TDD plan in `docs/plans/`, blocked on open questions |
 | `architecture-strict` | Design decision → options vs drivers → ADR in `docs/adr/`, accepted only by the user |
 | `investigation-strict` | Open question → hypotheses → evidence → report in `docs/investigations/` |
@@ -26,6 +27,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 - Reviewers run on `opus`; implementers on `sonnet` or `opus`, named explicitly.
 - Integration tests are mandatory for tasks that touch a DB, HTTP, broker, file system, or external API.
 - 1.2.0: `writing-plans-strict` renamed to `planning-strict` (now a router); new `architecture-strict` and `investigation-strict`; `executing-plans-strict` dispatches implementer sub-sessions (desktop app; falls back to subagents); updates to `subagent-driven-strict` and `code-review-strict`.
+- 1.3.0: new `jira-sprint-readiness` (needs an Atlassian MCP connector); its checklist has a mideal-specific impact table, other repos derive theirs from their `CLAUDE.md`.
 
 ## Maintaining
 
