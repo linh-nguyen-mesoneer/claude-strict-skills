@@ -18,6 +18,7 @@ Judge each item ✅ / ⚠️ / ❌ / N/A with evidence. "Who closes it" tells yo
 | 10 | Size | Story points set, or small enough to estimate in refinement; not obviously bigger than a sprint (split candidates named) | Dev |
 | 11 | Target release | fixVersion / target release set when the team uses it | PO |
 | 12 | Testability | Test data, environments, or accounts the tester will need are available or named | Dev / QA |
+| 13 | Security, data protection, retention | For tickets that store personal data, expose links/tokens, or add access paths: who can access what, how a link or token is protected, and how long data is kept and when it is deleted are stated | PO (decision), dev (spotting it); always blocking, see SKILL.md Step 4 |
 
 Bugs: replace 1–4 with: steps to reproduce, expected vs actual, environment/version, impact/frequency. A bug with no reproduction path and no logs is ❌ on "reproducible".
 
