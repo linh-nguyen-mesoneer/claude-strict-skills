@@ -37,14 +37,14 @@ Tickets that are already In Progress or have merged work are not backlog: when o
 
 For each ticket fetch, in as few calls as possible:
 - summary, type, status, assignee, priority, description, acceptance-criteria field, story points, fixVersion, components, labels, parent/epic, issuelinks, subtasks
-- **all comments** (`listJiraIssueComments`) - open questions and PO answers usually live there, and a later comment can override the description
+- **all comments** (`listJiraIssueComments`) - open questions and PO answers usually live there, and a later comment can override the description. Include `comment` in the search `fields` first and call `listJiraIssueComments` only for tickets whose comment count is above 0 or whose inline comments are truncated.
 - links in the text: Confluence pages, Figma (note presence; read only if a Figma tool is available and the UI is in doubt)
 
-Keep the payload small: pass an explicit `fields` list to the search instead of `view: evidence`/`full`, which bloat the response with avatars and icon URLs (~8k tokens per ticket). Custom fields (story points, AC) have site-specific ids: find them once per run - fetch one ticket with all fields, or search the field list for "Story point" / "Acceptance" - then add those ids to `fields`. If no story-points field can be found, mark check 10 "not verified" and say so; don't mark it ❌.
+Keep the payload small: pass an explicit `fields` list to the search instead of `view: evidence`/`full`, which bloat the response with avatars and icon URLs (~5–8k tokens per ticket). Custom fields (story points, acceptance criteria) have site-specific ids, so resolve them **before** the main search: fetch the first ticket once with `getJiraIssue` and `view: evidence` - its `customFields` are listed by name - or use the Atlassian `discover` tool to find a field-search operation (don't guess operation names). Put the ids you found into the main search's `fields`. If no story-points field shows up, mark check 10 "not verified" and say so; don't mark it ❌.
 
 **Dependencies.** Collect every ticket key mentioned in issuelinks, description and comments, then get their status in one `key in (...)` query. Jira link direction is often lost in the API (everything reads "relates to"), so treat any referenced ticket that is not Done as a dependency and list it with its status. A dependency mentioned only in text and not linked is a dev-side gap ("add Jira links").
 
-**Linked pages.** Read Confluence pages the ticket defers to ("see spec") and any linked release-scope, planning, or decision page - contradictions between the ticket and those pages are often where open PO decisions hide. Read the parent epic's description when the story leans on it.
+**Linked pages.** Read Confluence pages the ticket defers to ("see spec") and any linked release-scope, planning, risk, or Q&A/decision page - contradictions between the ticket and those pages, and rows still marked OPEN there, are often where open PO decisions hide. Q&A pages get large (30k+ characters): read them once per run even when several tickets link them, and keep only the rows relevant to the tickets in scope. Read the parent epic's description when the story leans on it.
 
 Optional, narrow code check: when a verdict hinges on a technical fact (does field X / endpoint Y / enum value Z already exist?), one targeted grep in the current repo is fine. Don't explore the codebase otherwise - this is a refinement check, not a design.
 
@@ -66,19 +66,25 @@ Hunt explicitly for **open PO decisions** - these are the main reason the user r
 
 Tag each open PO decision:
 - **blocking** - the team cannot build or test the AC without the answer.
-- **non-blocking** - the team can ship with a stated default, and the answer only changes config, copy, or a later tweak. Name the default.
+- **non-blocking** - the team can ship to production with a stated default, and the answer only changes config, copy, or a later tweak. Name the default.
+
+A question about security, data protection, compliance, or what customers are contractually promised is **blocking** even when the code can be started without it: a default there is the team taking a product risk on the PO's behalf. Say "blocks go-live, not the build" when that is the case.
+
+Decisions that span several tickets - release scope, which feature slips, ordering - go in a separate **Sprint-level decisions** section, not under one ticket. They are usually the most important thing to bring to planning.
+
+Dependencies: a ticket that depends on another ticket in the same candidate set (or the same sprint) needs **sequencing**, not a blocker verdict - note the order. It is a blocking dependency only when the other ticket is outside the planned set and not Done, or belongs to another team/vendor with no date.
 
 Verdicts:
 - **Ready** - no ❌, no open PO decision; ⚠️ only on things the team can settle in refinement.
-- **Ready after refinement** - only dev-side gaps (estimate, technical approach, test data, dependency links) and/or non-blocking PO decisions remain.
-- **Not ready** - any blocking PO decision, missing or untestable AC, or an unresolved blocking dependency.
+- **Ready after refinement** - only dev-side gaps (estimate, technical approach, test data, dependency links, sequencing) and/or non-blocking PO decisions remain.
+- **Not ready** - any blocking PO decision, missing or untestable AC, or a blocking dependency.
 - **Already started** - in progress or with merged work; report the gaps but don't count it as sprint-planning input.
 
 ## Step 5 - Output
 
 Write the report both to chat and to a markdown file.
 
-**File location:** `docs/specs/sprint-readiness/<YYYY-MM-DD>-<label>.md` when the repo has a `docs/specs/` folder (create the `sprint-readiness/` subfolder if missing); otherwise ask the user once for a path. `<label>` is the sprint name, `backlog-top<N>`, or `adhoc`. Use today's date from the environment, not a guess.
+**File location:** `docs/specs/sprint-readiness/<YYYY-MM-DD>-<label>.md` when the repo has a `docs/specs/` folder (create the `sprint-readiness/` subfolder if missing); otherwise ask the user once for a path. If writing files is not allowed in this context (e.g. running as a subagent), return the full report as text instead and say the file was not written. `<label>` is the sprint name, `backlog-top<N>`, or `adhoc`. Use today's date from the environment, not a guess.
 
 **Report template** (language: the user's language; keep ticket text quotes in their original language):
 
@@ -93,6 +99,9 @@ Source: <JQL or key list> · <n> tickets · checked read-only
 | UBIID-1 | Story | ... | ❌ Not ready | 2 / 1 | 1 |
 
 <one line: X ready, Y ready after refinement, Z not ready>
+
+## Sprint-level decisions
+- <decision spanning several tickets, e.g. release scope / ordering> - tickets: ... - evidence: ...
 
 ## UBIID-1 - <summary>
 Verdict: ❌ Not ready
