@@ -3,7 +3,10 @@
 # extended context, written to one file the reviewer reads in a single call.
 #
 # By default the package covers the whole change since the branch left the
-# default branch: commits, staged and unstaged edits, and untracked files.
+# default branch: commits, staged and unstaged edits, and untracked files. A
+# path staged and then edited back in the working tree would show nothing
+# against the base, yet a commit takes the staged version; those paths get
+# their own "Staged versions" section.
 # Reviewing only BASE..HEAD silently drops uncommitted work, and HEAD~1 drops
 # all but the last commit.
 #
@@ -25,6 +28,10 @@
 # raw working-tree bytes. Every other path keeps the normal attributes.
 # `-diff` set in $GIT_DIR/info/attributes or core.attributesFile still hides
 # the change. Needs git >= 2.40; older git warns and honors the attributes.
+#
+# The package ends with the line "# END OF PACKAGE (<n> lines)", where n counts
+# every line, that one included; the summary printed on stdout ends with the
+# same count, so a reader can tell a truncated read from a full one.
 #
 # Exit codes: 0 package written, 2 usage or git error, 3 nothing to review.
 # Never touches the working tree, the index, or any ref.
@@ -145,7 +152,28 @@ if [ -z "$head_ref" ]; then
   done < <(git ls-files --others --exclude-standard -z -- ${pathspecs[@]+"${pathspecs[@]}"})
 fi
 
-if diff_tracked --quiet && [ "${#untracked[@]}" -eq 0 ]; then
+# Paths whose index differs from both the base and the working tree.
+staged_only=()
+if [ -z "$head_ref" ]; then
+  cached=()
+  while IFS= read -r -d '' path; do
+    cached+=("$path")
+  done < <(git diff --cached --no-renames --name-only -z "$base_sha" -- ${pathspecs[@]+"${pathspecs[@]}"})
+  worktree=()
+  while IFS= read -r -d '' path; do
+    worktree+=("$path")
+  done < <(git diff --no-renames --name-only -z -- ${pathspecs[@]+"${pathspecs[@]}"})
+  for path in ${cached[@]+"${cached[@]}"}; do
+    for changed in ${worktree[@]+"${worktree[@]}"}; do
+      if [ "$path" = "$changed" ]; then
+        staged_only+=("$path")
+        break
+      fi
+    done
+  done
+fi
+
+if diff_tracked --quiet && [ "${#untracked[@]}" -eq 0 ] && [ "${#staged_only[@]}" -eq 0 ]; then
   echo "review-package: nothing to review against $(git rev-parse --short "$base_sha") ($base_ref); check the base" >&2
   exit "$EXIT_EMPTY"
 fi
@@ -223,6 +251,14 @@ diff_untracked() {
   done
 }
 
+diff_staged_only() {
+  local path literals=()
+  for path in "${staged_only[@]}"; do
+    literals+=(":(literal)$path")
+  done
+  git diff --cached --no-ext-diff --no-color -U"$CONTEXT_LINES" "$base_sha" -- "${literals[@]}"
+}
+
 {
   echo "# Review package"
   echo "Base: $base_sha ($base_ref)"
@@ -244,9 +280,18 @@ diff_untracked() {
   echo "## Diff"
   diff_tracked_full
   diff_untracked
+  if [ "${#staged_only[@]}" -gt 0 ]; then
+    echo
+    echo "## Staged versions (a commit takes these)"
+    diff_staged_only
+  fi
 } >"$out"
+
+# The marker is the last line; it counts itself.
+lines=$(( $(wc -l <"$out" | tr -d ' ') + 1 ))
+echo "# END OF PACKAGE (${lines} lines)" >>"$out"
 
 commits=$(git rev-list --count "${base_sha}..${tip_sha}")
 tracked=$(diff_tracked --name-only | wc -l | tr -d ' ')
 bytes=$(wc -c <"$out" | tr -d ' ')
-echo "wrote ${out}: base $(git rev-parse --short "$base_sha"), ${commits} commit(s), ${tracked} tracked file(s), ${#untracked[@]} untracked, ${bytes} bytes"
+echo "wrote ${out}: base $(git rev-parse --short "$base_sha"), ${commits} commit(s), ${tracked} tracked file(s), ${#untracked[@]} untracked, ${bytes} bytes, ${lines} lines"

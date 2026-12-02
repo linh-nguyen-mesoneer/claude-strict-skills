@@ -316,58 +316,40 @@ test_crlf_line_endings() {
   assert_not_contains "$path" "crlf-appendix-marker" "a CRLF setext underline is a heading"
 }
 
+# Each heading variant gets its own plan: a plan may hold only one heading
+# that counts as task 1 (task-brief exits 4 on duplicates).
 test_task_number_ends_at_a_separator() {
   new_plan_repo suffix
-  cat >suffix.md <<'EOF'
-### Task 1: First
-sep-task1-marker
-### Task 1.5: Between
-sep-dotted-marker
-### Task 1a: Variant
-sep-letter-marker
-### Task 1. Dotted name
-sep-period-marker
-### Task 1
-sep-bare-marker
-### Task 1-2: Range
-sep-range-marker
-### Task 1) Paren
-sep-paren-marker
-### Task 1, part two
-sep-comma-marker
-### Task 1—Dash
-sep-dash-marker
-### Task 1- hyphen
-sep-hyphen-marker
-### Task 1–en dash
-sep-endash-marker
-### Task 1é
-sep-accent-marker
-### Task 1/2: Half
-sep-slash-marker
-### Task 1(a)
-sep-paren-letter-marker
-### Task 1_x
-sep-underscore-marker
-### Task 2: Second
+  local path heading desc
+  # Headings that are task 1.
+  while IFS='|' read -r heading desc; do
+    printf '%s\n' "### $heading" 'sep-marker' '### Task 2: Second' >suffix.md
+    path=$(bash "$brief" suffix.md 1)
+    assert_contains "$path" "sep-marker" "$desc"
+  done <<'EOF'
+Task 1: First|task 1 body
+Task 1. Dotted name|Task 1. followed by a name is task 1
+Task 1|a bare Task 1 heading is task 1
+Task 1) Paren|Task 1) is task 1
+Task 1, part two|Task 1, is task 1
+Task 1—Dash|Task 1 followed by an em dash is task 1
+Task 1- hyphen|Task 1- followed by a space is task 1
+Task 1–en dash|Task 1 followed by an en dash is task 1
 EOF
-  local path
-  path=$(bash "$brief" suffix.md 1)
-  assert_contains "$path" "sep-task1-marker" "task 1 body"
-  assert_not_contains "$path" "sep-dotted-marker" "Task 1.5 is not task 1"
-  assert_not_contains "$path" "sep-letter-marker" "Task 1a is not task 1"
-  assert_contains "$path" "sep-period-marker" "Task 1. followed by a name is task 1"
-  assert_contains "$path" "sep-bare-marker" "a bare Task 1 heading is task 1"
-  assert_not_contains "$path" "sep-range-marker" "Task 1-2 is not task 1"
-  assert_contains "$path" "sep-paren-marker" "Task 1) is task 1"
-  assert_contains "$path" "sep-comma-marker" "Task 1, is task 1"
-  assert_contains "$path" "sep-dash-marker" "Task 1 followed by an em dash is task 1"
-  assert_contains "$path" "sep-hyphen-marker" "Task 1- followed by a space is task 1"
-  assert_not_contains "$path" "sep-underscore-marker" "Task 1_x is not task 1"
-  assert_contains "$path" "sep-endash-marker" "Task 1 followed by an en dash is task 1"
-  assert_not_contains "$path" "sep-accent-marker" "Task 1 followed by a non-ASCII letter is not task 1"
-  assert_not_contains "$path" "sep-slash-marker" "Task 1/2 is not task 1"
-  assert_not_contains "$path" "sep-paren-letter-marker" "Task 1(a) is not task 1"
+  # Headings that are not task 1: they end task 1 and hold none of its text.
+  while IFS='|' read -r heading desc; do
+    printf '%s\n' '### Task 1: First' "### $heading" 'sep-marker' '### Task 2: Second' >suffix.md
+    path=$(bash "$brief" suffix.md 1)
+    assert_not_contains "$path" "sep-marker" "$desc"
+  done <<'EOF'
+Task 1.5: Between|Task 1.5 is not task 1
+Task 1a: Variant|Task 1a is not task 1
+Task 1-2: Range|Task 1-2 is not task 1
+Task 1_x|Task 1_x is not task 1
+Task 1é|Task 1 followed by a non-ASCII letter is not task 1
+Task 1/2: Half|Task 1/2 is not task 1
+Task 1(a)|Task 1(a) is not task 1
+EOF
 }
 
 test_block_level_html_ends_at_a_blank_line() {
@@ -746,7 +728,65 @@ test_outside_repo_exits_2() {
   assert_eq "$(exit_code_of plan.md 1)" "2" "outside a git repository"
 }
 
+test_duplicate_task_heading_exits_4() {
+  local dir="$work/dup"
+  git init -q "$dir"
+  cd "$dir"
+  printf '%s\n' '# Plan' '## Task 1: A' '- [ ] a' '## Task 1: B' '- [ ] b' >plan.md
+  assert_eq "$(exit_code_of plan.md 1)" "4" "duplicate Task 1"
+  assert_contains "$work/last.out" "appears 2 times" "duplicate message"
+  [ ! -e .sdd/task-1-brief.md ] || fail "duplicate: brief file left behind"
+}
+
+test_check_reports_gaps_duplicates_and_missing_steps() {
+  local dir="$work/checkbad"
+  git init -q "$dir"
+  cd "$dir"
+  printf '%s\n' '# Plan' '## Task 1: A' '- [ ] a' '## Task 3: C' '- [ ] c' '## Task 3: D' '- [ ] d' '## Task 4: E' 'no steps here' >plan.md
+  assert_eq "$(exit_code_of --check plan.md)" "4" "check fails"
+  assert_contains "$work/last.out" "missing: 2" "gap"
+  assert_contains "$work/last.out" "duplicate: 3" "duplicate"
+  assert_contains "$work/last.out" "no checkbox: 4" "task without steps"
+}
+
+test_check_passes_valid_plan() {
+  local dir="$work/checkok"
+  git init -q "$dir"
+  cd "$dir"
+  printf '%s\n' '# Plan' '## Task 1: A' '- [x] a' '```bash' '# Task 3: in a fence' '```' '## Task 2: B' '- [ ] b' >plan.md
+  assert_eq "$(exit_code_of --check plan.md)" "0" "valid plan"
+  assert_contains "$work/last.out" "ok: 2 tasks" "count"
+}
+
+test_check_rejects_plan_without_tasks() {
+  local dir="$work/checkempty"
+  git init -q "$dir"
+  cd "$dir"
+  printf '%s\n' '# Plan' '## Step 1: A' '- [ ] a' >plan.md
+  assert_eq "$(exit_code_of --check plan.md)" "4" "plan with no task headings"
+  assert_contains "$work/last.out" "no tasks" "no tasks message"
+  assert_not_contains "$work/last.out" "ok:" "no ok line for an unparseable plan"
+}
+
+test_check_usage_errors_exit_2() {
+  local dir="$work/checkusage"
+  git init -q "$dir"
+  cd "$dir"
+  printf '%s\n' '## Task 1: A' '- [ ] a' >plan.md
+  assert_eq "$(exit_code_of --check)" "2" "--check without a plan"
+  assert_contains "$work/last.out" "usage: task-brief" "--check alone prints usage"
+  assert_eq "$(exit_code_of --check plan.md extra)" "2" "--check with an extra argument"
+  assert_contains "$work/last.out" "usage: task-brief" "--check with extra prints usage"
+  assert_eq "$(exit_code_of --check no-such-plan.md)" "2" "--check with a missing plan file"
+  assert_contains "$work/last.out" "no such plan file" "missing plan message"
+}
+
 test_extracts_task_up_to_next_task
+test_duplicate_task_heading_exits_4
+test_check_reports_gaps_duplicates_and_missing_steps
+test_check_passes_valid_plan
+test_check_rejects_plan_without_tasks
+test_check_usage_errors_exit_2
 test_task_number_matches_exactly
 test_last_task_stops_at_non_task_heading
 test_nested_task_stops_at_higher_heading

@@ -3,7 +3,7 @@
 Dispatch after the plan passes self-review (planning-strict, `references/plan-core.md` Step 4). Fill every bracket. Pass `model: opus` explicitly: an omitted model falls back to the agent definition's model, else the configured default subagent model (e.g. `CLAUDE_CODE_SUBAGENT_MODEL`), else the caller's model, so the review strength would depend on who dispatches it. If the spec only exists in the conversation, paste it in place of the path.
 
 ```
-Subagent (general-purpose):
+Subagent (reviewer):
   description: "Review plan document"
   model: opus
   prompt: |

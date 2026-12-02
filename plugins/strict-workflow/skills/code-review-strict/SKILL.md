@@ -13,7 +13,7 @@ Hand an independent reviewer the whole change, the requirements, and the project
 
 ## 1. Verify First
 
-Run the project's verification commands (tests, build, lint, typecheck). Keep each command with its result; the reviewer receives them as evidence. Fix failures before requesting review.
+Run the project's verification commands (tests, build, lint, typecheck). Keep each command with its result; the reviewer receives them as evidence. Fix failures before requesting review. If these commands already ran after the last edit (e.g. the final gate), reuse those results; do not rerun them.
 
 ## 2. Build the Review Package
 
@@ -26,6 +26,7 @@ Run `scripts/review-package` (in this skill's directory) from inside the repo. I
 | Commits only, ignoring the working tree | `review-package --base <ref> --head <ref>` |
 | One subsystem | `review-package -- <pathspec>...` |
 
+- **End marker:** the package ends with `# END OF PACKAGE (<n> lines)`; the summary line prints n.
 - **Exit 3 (nothing to review):** the base is wrong. Correct it; dispatch nothing.
 - **Package over ~150 KB:** build one package per subsystem with pathspecs and dispatch one reviewer each. Every changed path belongs to exactly one package. Splitting hides contracts between slices, so fill each reviewer's **Other packages** slot with the other package paths; then check every cross-package contract they list against the package on the other side (or dispatch one reviewer with just those contracts and both sides' packages).
 

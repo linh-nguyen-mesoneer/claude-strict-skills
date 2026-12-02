@@ -4,31 +4,51 @@
 # controller's context.
 #
 # Usage: bash task-brief PLAN_FILE TASK_NUMBER
+#        bash task-brief --check PLAN_FILE
 # Writes <repo-root>/.sdd/task-<N>-brief.md and prints its path.
+# --check writes nothing: it prints "ok: <count> tasks", or one line per
+# problem ("no tasks", "missing: <n>", "duplicate: <n>", "no checkbox: <n>").
 # The .sdd/ directory ignores itself, so it never shows in `git status`.
-# Exit codes: 0 written, 2 usage error, 3 task not found.
+# Exit codes: 0 written / plan ok, 2 usage error, 3 task not found,
+# 4 plan format error (a task heading that occurs more than once; --check
+# problems).
 set -euo pipefail
 
 readonly EXIT_USAGE=2
 readonly EXIT_NOT_FOUND=3
+readonly EXIT_FORMAT=4
 
-if [ $# -ne 2 ]; then
-  echo "usage: task-brief PLAN_FILE TASK_NUMBER" >&2
+usage() {
+  echo "usage: task-brief PLAN_FILE TASK_NUMBER | task-brief --check PLAN_FILE" >&2
   exit "$EXIT_USAGE"
+}
+
+check=0
+n=0
+if [ "${1:-}" = "--check" ]; then
+  [ $# -eq 2 ] || usage
+  check=1
+  plan=$2
+else
+  [ $# -eq 2 ] || usage
+  plan=$1
+  n=$2
 fi
-
-plan=$1
-n=$2
 [ -f "$plan" ] || { echo "task-brief: no such plan file: $plan" >&2; exit "$EXIT_USAGE"; }
-case $n in
-  '' | *[!0-9]*) echo "task-brief: task number must be digits: $n" >&2; exit "$EXIT_USAGE" ;;
-esac
 
-root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "task-brief: not inside a git repository" >&2; exit "$EXIT_USAGE"; }
-dir="$root/.sdd"
-mkdir -p "$dir"
-printf '*\n' > "$dir/.gitignore"
-out="$dir/task-${n}-brief.md"
+if [ "$check" -eq 1 ]; then
+  exec 3>&1
+else
+  case $n in
+    '' | *[!0-9]*) echo "task-brief: task number must be digits: $n" >&2; exit "$EXIT_USAGE" ;;
+  esac
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "task-brief: not inside a git repository" >&2; exit "$EXIT_USAGE"; }
+  dir="$root/.sdd"
+  mkdir -p "$dir"
+  printf '*\n' > "$dir/.gitignore"
+  out="$dir/task-${n}-brief.md"
+  exec 3>"$out"
+fi
 
 # A task runs from its "Task N" heading to the next "Task M" heading, or to
 # the next other heading at the same or a higher level (e.g. a trailing
@@ -50,7 +70,10 @@ out="$dir/task-${n}-brief.md"
 # backtick later on the line opens nothing. Unlike CommonMark, a fence in a
 # list item stays open on lines indented less than the item, so a fence
 # whose body was not indented never ends the task early.
-awk -v n="$n" '
+# With --check the same parser finds every task heading instead; a task
+# counts as having steps when its text holds a "- [ ]" or "- [x]" line.
+rc=0
+awk -v n="$n" -v check="$check" '
   # Tabs become spaces at tab stops of 4, so indentation is a count.
   function expand(s,   out, i, c) {
     if (!index(s, "\t")) return s
@@ -140,7 +163,11 @@ awk -v n="$n" '
     li_rest = substr(rest, s + 1)
     return i + k + s
   }
-  function emit(line) { if (intask) print line }
+  function emit(line) {
+    if (!intask) return
+    if (!check) print line
+    else if (line ~ /^[[:space:]]*- \[[ xX]\]/) boxed[cur] = 1
+  }
   function close_leaf(   i) {
     for (i = 1; i <= para_n; i++) emit(para[i])
     para_n = 0
@@ -150,10 +177,24 @@ awk -v n="$n" '
   # ")", an en or em dash, or a ".", ",", or "-" followed by one of those.
   # So "Task 1.5", "Task 1a", "Task 1/2", "Task 1é" are task headings, but
   # not task 1; "Task 1: x", "Task 1, x", "Task 1) x", "Task 1— x" are.
-  function heading(title, level,   sep) {
+  function heading(title, level,   sep, num, tail) {
     if (title ~ /^Task[ ]+[0-9]+/) {
       sep = "[ :)]|\342\200\223|\342\200\224"
-      intask = (title ~ ("^Task +" n "($|" sep "|[.,-]($|" sep "))"))
+      if (check) {
+        match(title, /^Task +[0-9]+/)
+        num = substr(title, RSTART, RLENGTH)
+        sub(/^Task +/, "", num)
+        tail = substr(title, RLENGTH + 1)
+        intask = (tail ~ ("^($|" sep "|[.,-]($|" sep "))"))
+        if (intask) {
+          cur = num
+          if (!seen[num]++) order[++distinct] = num
+          if (num + 0 > max) max = num + 0
+        }
+      } else {
+        intask = (title ~ ("^Task +" n "($|" sep "|[.,-]($|" sep "))"))
+        if (intask) found++
+      }
       tasklevel = level
     } else if (intask && level <= tasklevel) {
       intask = 0
@@ -275,8 +316,34 @@ awk -v n="$n" '
     for (i = m + 1; i <= depth; i++) if (ctype[i] == "q") return 1
     return 0
   }
-  END { close_leaf() }
-' "$plan" > "$out"
+  END {
+    close_leaf()
+    if (check) {
+      for (i = 1; i <= max; i++) if (!seen[i]) { print "missing: " i; bad++ }
+      for (i = 1; i <= distinct; i++)
+        if (seen[order[i]] > 1) { print "duplicate: " order[i]; bad++ }
+      for (i = 1; i <= distinct; i++)
+        if (!boxed[order[i]]) { print "no checkbox: " order[i]; bad++ }
+      if (!distinct) { print "no tasks"; bad++ }
+      if (!bad) print "ok: " (distinct + 0) " tasks"
+      exit (bad ? 4 : 0)
+    }
+    if (found > 1) {
+      print "task-brief: task " n " appears " found " times in " FILENAME > "/dev/stderr"
+      exit 4
+    }
+  }
+' "$plan" >&3 || rc=$?
+exec 3>&-
+
+if [ "$check" -eq 1 ]; then
+  exit "$rc"
+fi
+if [ "$rc" -ne 0 ]; then
+  rm -f "$out"
+  [ "$rc" -eq "$EXIT_FORMAT" ] || echo "task-brief: parser failed (status $rc)" >&2
+  exit "$rc"
+fi
 
 if [ ! -s "$out" ]; then
   rm -f "$out"

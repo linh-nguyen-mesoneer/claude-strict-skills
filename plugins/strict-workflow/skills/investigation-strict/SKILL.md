@@ -1,6 +1,8 @@
 ---
 name: investigation-strict
-description: Use when the task is an open technical question rather than a decided change - why something is slow or behaves a certain way, how a module or flow works, whether something is feasible or safe, or what a change would affect - with no report that current behavior is wrong (that is a bug: bugfix-strict) - and the answer must be backed by evidence
+description: "Use when the task is an open technical question rather than a decided change - why something is slow or behaves a certain way, how a module or flow works, whether something is feasible or safe, or what a change would affect - with no report that current behavior is wrong (that is a bug: bugfix-strict) - and the answer must be backed by evidence"
+model: opus
+effort: high
 ---
 
 # Investigation (Strict)
@@ -9,12 +11,13 @@ Answer a question with evidence, then stop. An investigation changes no producti
 
 **Announce:** "I'm using the investigation-strict skill to answer this with evidence."
 **Precedence:** user > project `CLAUDE.md`/`AGENTS.md` > global `CLAUDE.md` > this skill.
+**Model:** weighing hypotheses and evidence needs Opus or a higher tier. On Sonnet or Haiku, say so once before Step 1 and suggest switching (`/model` or the app's model picker), then continue; the report states the model it ran on.
 
 ## 1. Frame
 
 - The question in one sentence, and the decision it feeds (what someone will do with the answer).
 - Done when: the answer that is enough (e.g. "the top cause of the latency, with numbers", "yes or no, with the conditions").
-- Timebox: propose one that fits the question; at the timebox, report what you have.
+- Timebox: state one in tool calls or minutes; at the timebox, report what you have.
 - A question too vague to know when it is answered → ask the user to narrow it, with your suggested framing.
 
 ## 2. Hypotheses
@@ -28,6 +31,7 @@ List the candidate answers before digging, including the boring ones (configurat
 - Read-only by default: experiments run in a scratch directory, a temporary worktree, or a local copy of the data. Anything that touches a shared environment, real data, or other people (load on staging, a query on production) needs the user's yes first.
 - Measure, don't guess: a performance claim carries a number and the command that produced it; a "this path is never used" claim carries the search that proves it.
 - Keep observed and inferred apart in every finding.
+- Broad sweeps (locating every caller, config, or usage across many files or naming conventions) go to the `reader` agent with `model: sonnet` named explicitly: give it the exact question and ask for `file:line` hits with short excerpts, not conclusions. This session reads the cited lines that matter and draws every conclusion; a subagent's claim is a lead until checked. Measurements, experiments, and anything the answer rests on run here.
 
 ## 4. Conclude
 
@@ -37,7 +41,7 @@ List the candidate answers before digging, including the boring ones (configurat
 
 ## 5. Report
 
-Save to the project's convention, else `docs/investigations/YYYY-MM-DD-<slug>.md`, and summarize it in chat:
+Save to the project's convention if it has one, or where the user asks; otherwise write it to the session scratchpad so the repo stays clean, and summarize it in chat:
 
 ```markdown
 # <Question>
@@ -55,6 +59,7 @@ Save to the project's convention, else `docs/investigations/YYYY-MM-DD-<slug>.md
 - A confirmed defect goes to `bugfix-strict`, carrying the reproduction and evidence; do not fix it here.
 - A change worth making goes to `planning-strict` as a proposal; the user decides whether to do it.
 - Something unrelated but serious turned up (a security hole, data loss) → report it at once, separately.
+- **Compaction:** never suggest it during steps 1–4; evidence not yet in the report lives only in context. Once the report is saved, the report is the whole input for the next step, so if the context is long, end the hand-off with `Context: long — /compact keep <report's absolute path>, or a fresh session from it`.
 
 ## Red Flags
 

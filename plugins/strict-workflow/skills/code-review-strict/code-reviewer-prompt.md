@@ -3,7 +3,7 @@
 Dispatch after the review package is built (code-review-strict, Step 3). Fill every bracket; a slot with nothing to say gets the literal fallback listed under Slots, never a blank.
 
 ```
-Subagent (general-purpose):
+Subagent (reviewer):
   description: "Review code changes"
   model: [MODEL]
   prompt: |
@@ -21,7 +21,7 @@ Subagent (general-purpose):
     ## Method
 
     1. Read the requirements and the rule files. Note every requirement and every rule this change could touch.
-    2. Read the review package once, in full. It holds the commit list, the stat summary, and the complete diff (committed, staged, unstaged, and untracked) with 10 lines of context. It is your view of the change; do not re-derive it with git.
+    2. Read the package once, in full: page through it with Read offset/limit until the `# END OF PACKAGE` line; a read that stops before that line is not a full read. It holds the commit list, the stat summary, and the complete diff (committed, staged, unstaged, and untracked) with 10 lines of context. It is your view of the change; do not re-derive it with git.
     3. Read code outside the diff only to settle a risk you can name. A changed signature or contract → its callers. A changed lock order, shared state, or persisted format → its other users. Record each such check for the report.
     4. Do not re-run the suites listed under Verification. Run one focused test only when reading leaves a specific doubt. Verification that is missing, failing, or noisy is itself a finding.
     5. If Previous round lists findings: confirm each fix at its file:line, look for regressions the fixes introduced, and leave rejected findings closed unless you have new evidence.
