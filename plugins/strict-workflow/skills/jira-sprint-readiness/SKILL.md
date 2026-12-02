@@ -30,7 +30,7 @@ Tickets that are already In Progress or have merged work are not backlog: when o
 
 - Project unknown and not inferable from the keys or the repo's CLAUDE.md/memory: ask once.
 - Atlassian cloudId: use the one from memory/CLAUDE.md if known, else `getAccessibleAtlassianResources` once.
-- Show the resolved list (key, type, summary, status) before the deep read when it came from a query, so a wrong JQL is caught early. More than 20 tickets: say so and ask whether to continue or narrow. When you cannot ask (subagent, scheduled run), skip the pause and print the list at the top of the report.
+- Show the resolved list (key, type, summary, status) before the deep read when it came from a query, so a wrong JQL is caught early. More than 20 tickets: say so and ask whether to continue or narrow. When you cannot ask (scheduled run), skip the pause and print the list at the top of the report.
 - Sub-tasks are judged through their parent unless the user listed them explicitly.
 
 ## Step 2 - Read each ticket fully
@@ -45,6 +45,8 @@ Keep the payload small: pass an explicit `fields` list to the search instead of 
 **Dependencies.** Collect every ticket key mentioned in issuelinks, description and comments, then get their status in one `key in (...)` query. Jira link direction is often lost in the API (everything reads "relates to"), so treat any referenced ticket that is not Done as a dependency and list it with its status. A dependency mentioned only in text and not linked is a dev-side gap ("add Jira links").
 
 **Linked pages.** Read Confluence pages the ticket defers to ("see spec") and any linked release-scope, planning, risk, or Q&A/decision page - contradictions between the ticket and those pages, and rows still marked OPEN there, are often where open PO decisions hide. Q&A pages get large (30k+ characters): read them once per run even when several tickets link them, and keep only the rows relevant to the tickets in scope. Read the parent epic's description when the story leans on it.
+
+**Large sets: delegate the reading, keep the judging.** More than ~8 tickets → after resolving the custom-field ids, split the tickets into batches of ~5 and dispatch one `runner` agent per batch, in parallel, with `model: haiku` named explicitly (pure fetching). Each gets the cloudId, the field ids, its keys, and this Step 2's fetch rules, and returns per ticket: the fields above; every comment as author, date, and verbatim text (trim only greetings and signatures); links found in the text; and every referenced ticket key. It writes nothing, judges nothing, and reads no linked pages. This session reads the shared Confluence pages once, runs the dependency query, and does Steps 3–6 itself, quoting evidence from the extracts; when an extract looks truncated or a verdict hinges on one ticket's wording, re-fetch that ticket here. A subagent that fails or returns a ticket incomplete → fetch it here and say so in the report.
 
 Optional, narrow code check: when a verdict hinges on a technical fact (does field X / endpoint Y / enum value Z already exist?), one targeted grep in the current repo is fine. Don't explore the codebase otherwise - this is a refinement check, not a design.
 
@@ -85,7 +87,7 @@ Verdicts:
 
 Write the report both to chat and to a markdown file.
 
-**File location:** `docs/specs/sprint-readiness/<YYYY-MM-DD>-<label>.md` when the repo has a `docs/specs/` folder (create the `sprint-readiness/` subfolder if missing); otherwise ask the user once for a path. If writing files is not allowed in this context (e.g. running as a subagent), return the full report as text instead and say the file was not written. `<label>` is the sprint name, `backlog-top<N>`, or `adhoc`. Use today's date from the environment, not a guess.
+**File location:** `docs/specs/sprint-readiness/<YYYY-MM-DD>-<label>.md` when the repo has a `docs/specs/` folder (create the `sprint-readiness/` subfolder if missing); otherwise ask the user once for a path. If writing files is not allowed in this context, return the full report as text instead and say the file was not written. `<label>` is the sprint name, `backlog-top<N>`, or `adhoc`. Use today's date from the environment, not a guess.
 
 **Report template** (language: the user's language; keep ticket text quotes in their original language):
 
