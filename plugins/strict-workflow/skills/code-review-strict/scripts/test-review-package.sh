@@ -249,7 +249,33 @@ test_outside_repo_exits_2() {
   assert_eq "$(exit_code_of)" "2" "outside a git repository"
 }
 
+test_package_ends_with_line_count_marker() {
+  new_feature_repo marker
+  local out="$work/marker.diff" summary lines
+  summary=$(bash "$pkg" --out "$out")
+  lines=$(wc -l <"$out" | tr -d ' ')
+  assert_eq "$(tail -n 1 "$out")" "# END OF PACKAGE (${lines} lines)" "marker is the last line"
+  case $summary in
+    *", ${lines} lines") ;;
+    *) fail "summary reports line count: got '$summary'" ;;
+  esac
+}
+
+test_staged_change_reverted_in_worktree_is_reviewed() {
+  new_repo stagedonly
+  git checkout -qb feature
+  echo staged-only-marker >>base.txt
+  git add base.txt
+  git show HEAD:base.txt >base.txt
+  local out="$work/stagedonly.diff"
+  assert_eq "$(exit_code_of --base main --out "$out")" "0" "staged-only change is reviewable"
+  assert_contains "$out" "## Staged versions (a commit takes these)" "staged section"
+  assert_contains "$out" "staged-only-marker" "staged content shown"
+}
+
 test_default_includes_whole_change
+test_package_ends_with_line_count_marker
+test_staged_change_reverted_in_worktree_is_reviewed
 test_default_outfile_is_outside_repo
 test_pathspec_limits_package
 test_head_excludes_working_tree

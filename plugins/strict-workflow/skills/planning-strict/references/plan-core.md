@@ -48,12 +48,12 @@ Split by subsystem if the spec spans independent ones. A task is the smallest un
 ## Scope Map                [invariant sentence; then path → in (task N) | out (follow-up ticket or "user excluded") | out (follow-up: <what>; outside requested scope) | none: reason]
 ## Impact Map               [changed shared symbol → caller → before / after → intended (task N, test) | unchanged (why) | none: no shared symbol changes]
 ## Existing Data & States   [pre-existing case → intended behavior → task/test | none: reason]
-## Global Constraints       [spec + project rules verbatim: invariants, parity, verification commands, commit policy]
+## Global Constraints       [plan-specific invariants, parity, verification commands, and commit policy; project and global rules by file path, not copied]
 ## Technical Defaults       [choice — reason | none]
 ## Risks & Rollback         [risk → mitigation → revert, covering persisted data, APIs, formats, behavior changes, platform gaps | "none: reason"]
 ```
 
-**Format (executors parse it):** each task starts with the heading `### Task N: <name>`, numbered from 1 without gaps; no other heading contains `Task <number>`. Every step under it is a `- [ ]` checkbox. A task is complete when all its steps are `- [x]`; that is the only progress marker executors use to resume.
+**Format (executors parse it):** each task starts with the heading `### Task N: <name>`, numbered from 1 without gaps; no other heading contains `Task <number>`. Every step under it is a `- [ ]` checkbox. A task is complete when all its steps are `- [x]`; that is the only progress marker executors use to resume. Headings inside a task are deeper than its `### Task N` heading.
 
 **Each task:** Type (feature | refactor | docs) · Files (exact paths, line ranges) · Interfaces (Consumes/Produces, exact signatures) · steps per its type: feature → `plan-feature.md`, refactor → `plan-refactor.md`. Use the project's real commands. A task with no executable behavior at all (prose docs, comments) names the check that proves it (build, link/render check, docs lint, or a stated diff review): `RED: n/a — no executable behavior, checked by <check>`. A task that changes any observable behavior is a feature task.
 
@@ -69,9 +69,11 @@ Split by subsystem if the spec spans independent ones. A task is the smallest un
 
 ## 4. Review
 
-1. Self-review: each requirement maps to a task; every Scope Map path is in (with a task) or out (with a ticket or the user's exclusion, or, for an effect outside the requested scope, a follow-up note); every Impact Map caller is intended (with a test) or unchanged (with a reason); every Existing Data case has a test; no placeholders; names and types consistent across tasks; every header slot filled; task headings and checkboxes follow the Format rule.
-2. For 2+ tasks, or changes to persisted data, APIs, formats, invariants, or shared code with other callers: dispatch a reviewer with `plan-document-reviewer-prompt.md` from the planning-strict directory. Fix Critical/Important issues and re-review, max 2 rounds. Report anything still open.
+1. Self-review: each requirement maps to a task; every Scope Map path is in (with a task) or out (with a ticket or the user's exclusion, or, for an effect outside the requested scope, a follow-up note); every Impact Map caller is intended (with a test) or unchanged (with a reason); every Existing Data case has a test; no placeholders; names and types consistent across tasks; every header slot filled; task headings and checkboxes follow the Format rule. Run `bash <subagent-driven-strict>/scripts/task-brief --check <plan>`; it must exit 0.
+2. For 2+ tasks besides the final Verification & Docs task, or changes to persisted data, APIs, formats, invariants, or shared code with other callers: dispatch a reviewer with `plan-document-reviewer-prompt.md` from the planning-strict directory. Fix Critical/Important issues and re-review, max 2 rounds. Report anything still open.
 
 ## 5. Handoff
 
 "Plan saved to `<path>`. Reviewer: [Approved | open: …]. Execute via (1) subagent-driven-strict (recommended for more than ~5 independent tasks) or (2) executing-plans-strict?"
+
+**Compaction:** the plan file is the execution's whole input, so exploration and review context is dead weight once it is saved. If the context is long, add to the handoff: `Context: long — execute in a fresh session from <path>, or /compact keep <path, chosen skill>`. Never suggest it before the plan is saved and reviewed, or while Requirements Gate questions are open (the answers must reach the plan first).

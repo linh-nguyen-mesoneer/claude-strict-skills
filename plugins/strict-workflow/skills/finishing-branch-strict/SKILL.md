@@ -12,10 +12,10 @@ description: Use when implementation on a feature branch or worktree is complete
 
 - The final gate passed after the last edit, with its output in this session; otherwise run it now. Project or global rules may add steps; these are the minimum:
   1. Read the full diff, untracked files included: nothing unrelated, no debug output, TODOs, commented-out code, or secrets.
-  2. Run the full suite of every affected module, integration tests included, plus build/lint/typecheck; quote commands and results.
+  2. Run the full suite of every affected module, integration tests included, plus build/lint/typecheck; quote commands and results. Dispatch the run to the `runner` agent (`model: haiku`) with the exact commands and directory; it returns each command, exit code, and the failing tests' trimmed output. Judging the results stays here.
   3. Self-review, one concrete reason per item: requirements and edge cases, error paths, concurrency, performance, security, tests.
   4. Non-trivial, security-, or money-related change: `code-review-strict` after the last edit, findings addressed or reported.
-  5. If 1–4 changed anything, repeat from 1. Failing → report the failures and stop; offer no options.
+  5. If 1–4 changed anything, repeat from 1. A repeat sends step 4 through `code-review-strict`'s re-review (its round limit applies), not a new review. At most 2 repeats; anything still open after that goes to the user. Failing → report the failures and stop; offer no options.
   6. No loose ends: every gap, follow-up, or pre-existing issue named in this session (plan Scope Map "out", review findings left open, things noticed in passing) is either fixed, or has a ticket the user approved, or the user explicitly dropped it. Business decisions made in this session are on the ticket (or the user declined). Anything still loose → list it and ask before offering options.
 - The branch is not `main`/`master`. Base = the branch it was cut from, as the plan or the PR names it, or the branch's creation entry (`git reflog show <branch>`, oldest line) when that names a branch other than this one or its own upstream (`Created from HEAD` or a missing reflog names nothing); unsure → ask. `git merge-base HEAD origin/<base>` is then its fork point.
 - Uncommitted work: commit only if the user asked for commits; otherwise list it as "Ready to commit: <files> — <message>" and ask.

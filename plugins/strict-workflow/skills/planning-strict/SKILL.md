@@ -1,6 +1,8 @@
 ---
 name: planning-strict
 description: Use when a non-trivial engineering task needs thinking before code - a new feature (including a vague feature request), a refactor, an architecture or design decision, an investigation or open technical question, or a bug whose fix may span several steps - to classify it, route each phase to the right skill, ask the open questions, and write the implementation plan (e.g. docs/plans/*.md)
+model: opus
+effort: high
 ---
 
 # Planning (Strict)
