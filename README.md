@@ -28,6 +28,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 - Integration tests are mandatory for tasks that touch a DB, HTTP, broker, file system, or external API.
 - 1.2.0: `writing-plans-strict` renamed to `planning-strict` (now a router); new `architecture-strict` and `investigation-strict`; `executing-plans-strict` dispatches implementer sub-sessions (desktop app; falls back to subagents); updates to `subagent-driven-strict` and `code-review-strict`.
 - 1.3.0: new `jira-sprint-readiness` (needs an Atlassian MCP connector); its checklist has a mideal-specific impact table, other repos derive theirs from their `CLAUDE.md`.
+- 1.3.1: `jira-sprint-readiness` delegates ticket reading to parallel `runner` (haiku) agents for sets over ~8 tickets; the main session keeps the judging and the report. New checks: contradictions with decisions/spec, release coherence, single owner per behaviour, an E2E/verification variant; an "AC to fix" category for the ticket owner; epic-children lookup; a shorter PO message addressed to the known PO.
 
 ## Maintaining
 
