@@ -16,6 +16,8 @@ readonly SKILLS=(
   finishing-branch-strict
   bugfix-strict
   pr-review-strict
+  pr-comments-strict
+  sql-strict
 )
 
 for s in "${SKILLS[@]}"; do
