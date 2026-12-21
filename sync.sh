@@ -14,6 +14,8 @@ readonly SKILLS=(
   subagent-driven-strict
   code-review-strict
   finishing-branch-strict
+  bugfix-strict
+  pr-review-strict
 )
 
 for s in "${SKILLS[@]}"; do
