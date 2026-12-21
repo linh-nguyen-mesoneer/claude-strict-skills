@@ -9,7 +9,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 | `architecture-strict` | Design decision → options vs drivers → ADR in `docs/adr/`, accepted only by the user |
 | `investigation-strict` | Open question → hypotheses → evidence → report in `docs/investigations/` |
 | `executing-plans-strict` | Execute a small or tightly coupled plan: this session orchestrates and audits, one implementer sub-session per batch writes the code, batch checkpoints |
-| `subagent-driven-strict` | Execute a plan with one implementer subagent per task + per-task review |
+| `subagent-driven-strict` | Execute a plan with one implementer subagent per task + controller audit, end-to-end QA, then one whole-branch review |
 | `code-review-strict` | Independent whole-branch review (opus) with triage |
 | `finishing-branch-strict` | Final gate, then PR / merge / keep / discard |
 
@@ -22,7 +22,8 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 
 ## Notes
 
-- Skills mentioned but not bundled: `pr-comments-strict` (PR review replies) and `bugfix-strict` (bug fixes; `planning-strict` routes bugs to it). The flow works without them.
+- Skills mentioned but not bundled: `pr-comments-strict` (PR review replies), `bugfix-strict` (bug fixes; `planning-strict` routes bugs to it), `pr-review-strict`, and `sql-strict`. The flow works without them.
+- Agent types the skills dispatch (`reviewer`, `implementer`, `qa`, `reader`, `runner`) are not bundled; `code-review-strict`, `executing-plans-strict`, and `subagent-driven-strict` fall back to `general-purpose` with the same model and constraints when one is missing.
 - Project rules (`CLAUDE.md` / `AGENTS.md`) override the skills: verification commands, commit policy, branch naming.
 - Reviewers run on `opus`; implementers on `sonnet` or `opus`, named explicitly.
 - Integration tests are mandatory for tasks that touch a DB, HTTP, broker, file system, or external API.
@@ -31,6 +32,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 - 1.3.1: `jira-sprint-readiness` delegates ticket reading to parallel `runner` (haiku) agents for sets over ~8 tickets; the main session keeps the judging and the report. New checks: contradictions with decisions/spec, release coherence, single owner per behaviour, an E2E/verification variant; an "AC to fix" category for the ticket owner; epic-children lookup; a shorter PO message addressed to the known PO.
 - 1.4.0: sync local updates to all bundled skills (`planning-strict`, `architecture-strict`, `investigation-strict`, `executing-plans-strict`, `subagent-driven-strict`, `code-review-strict`, `finishing-branch-strict`).
 - 1.5.0: `code-review-strict` adds risk lenses (`lenses.md`: security, data, requirements, concurrency; at most 2 per package), CI test-run and persistence-guard checks in the reviewer prompt, and one batched implementer dispatch per fix round instead of one per finding.
+- 1.6.0: sync local updates. `subagent-driven-strict` drops the per-task reviewer (`task-reviewer-prompt.md` removed; the controller audits each task, the whole-branch review is the only independent review) and, like `executing-plans-strict`, adds an end-to-end `qa` run before that review; plans carry commit checkpoints and a `Plan review` status; `jira-sprint-readiness` delegates ticket reading to `reader` (sonnet) agents instead of `runner` (haiku); updates to `planning-strict`, `code-review-strict`, `finishing-branch-strict`.
 
 ## Maintaining
 

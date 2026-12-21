@@ -267,7 +267,7 @@ diff_staged_only() {
   [ "${#pathspecs[@]}" -eq 0 ] || echo "Pathspecs: ${pathspecs[*]}"
   echo
   echo "## Commits"
-  git log --oneline "${base_sha}..${tip_sha}" -- ${pathspecs[@]+"${pathspecs[@]}"}
+  git log --no-color --no-show-signature --oneline "${base_sha}..${tip_sha}" -- ${pathspecs[@]+"${pathspecs[@]}"}
   echo
   echo "## Files changed"
   diff_tracked --stat
