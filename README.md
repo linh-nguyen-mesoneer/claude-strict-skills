@@ -38,6 +38,7 @@ Claude Code plugin `strict-workflow`: plan → execute → review → finish.
 - 1.6.0: sync local updates. `subagent-driven-strict` drops the per-task reviewer (`task-reviewer-prompt.md` removed; the controller audits each task, the whole-branch review is the only independent review) and, like `executing-plans-strict`, adds an end-to-end `qa` run before that review; plans carry commit checkpoints and a `Plan review` status; `jira-sprint-readiness` delegates ticket reading to `reader` (sonnet) agents instead of `runner` (haiku); updates to `planning-strict`, `code-review-strict`, `finishing-branch-strict`.
 - 1.7.0: bundle `bugfix-strict` (with `bug-dispatch-prompts.md`) and `pr-review-strict`.
 - 1.8.0: bundle `pr-comments-strict` and `sql-strict`; every skill the bundle refers to is now included.
+- 1.8.1: `bugfix-strict` subagents follow `sql-strict` before they write or run SQL and report it; `subagent-driven-strict` checks that `.sdd/progress.md` belongs to the current plan and branch before resuming and archives another plan's state (`executing-plans-strict` and `finishing-branch-strict` follow the same rule); `jira-sprint-readiness` fetches with `fields` and `view: full` and no longer judges a field from a missing key.
 
 ## Maintaining
 

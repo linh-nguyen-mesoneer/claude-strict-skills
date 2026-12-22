@@ -16,6 +16,7 @@ prompt: |
   **Known evidence / existing repro:** [reproduction steps, failing test, or evidence already gathered | none]
   **Base branch:** [branch]
   **Rule files (binding):** [paths to project and global CLAUDE.md / AGENTS.md]
+  **SQL:** before you write, change, or run a query (ORM/repository code included), migration, index, or transaction boundary, read [BUGFIX_STRICT_DIR]/../sql-strict/SKILL.md and follow it (reading it replaces invoking the skill; file missing → BLOCKED). Running the app or a test, new ones included, and calling existing repository methods from a test do not count, unless the run would apply a migration you wrote or changed. Approved by the user: [statement and environment | none]. Where it says to ask, and that statement is not approved here, do not run it: list it on the SQL report line as awaiting approval, and report NEEDS_CONTEXT if you cannot finish without it.
   **Scratch path (repro scripts, bisect worktrees):** [absolute path outside the repo]
   **Commits:** do NOT commit; leave the reproduction test in the working tree.
 
@@ -34,6 +35,7 @@ prompt: |
   - Root cause: `file:line` and why; for a regression, the introducing commit and its intent
   - Fix size: one test cycle in one module | spans tasks or modules (why) | needs a data repair (what)
   - Data impact: none | what and since when
+  - SQL: none | each query, migration, index, or transaction boundary you wrote, changed, or ran (`file:line` or statement): plan checked (trimmed output), plan not run (why), no plan needed (why), or awaiting approval (statement, environment, why); also, for an optimization, before/after numbers; for a migration, how it stays safe on a large live table and in a rolling deploy; for an index, the queries it serves; for a transaction boundary, the isolation level and why
   - Not verified: [list | none]
 ```
 
@@ -49,8 +51,9 @@ prompt: |
   **Investigation report (audited):** [the Investigate report, with the orchestrator's corrections]
   **Reproduction test:** [path and command]
   **Rule files (binding):** [paths to project and global CLAUDE.md / AGENTS.md]
+  **SQL:** before you write, change, or run a query (ORM/repository code included), migration, index, or transaction boundary, read [BUGFIX_STRICT_DIR]/../sql-strict/SKILL.md and follow it (reading it replaces invoking the skill; file missing → BLOCKED). Running the app or a test, new ones included, and calling existing repository methods from a test do not count, unless the run would apply a migration you wrote or changed. Approved by the user: [statement and environment | none]. Where it says to ask, and that statement is not approved here, do not run it: list it on the SQL report line as awaiting approval, and report NEEDS_CONTEXT if you cannot finish without it.
   **Commits:** do NOT commit; leave changes in the working tree.
-  **Previous attempt:** [QA FAIL, audit finding, or review findings, verbatim | none]
+  **Previous attempt:** [QA FAIL, audit finding, or review findings, then the earlier report after an SQL approval, verbatim | none]
 
   Do, in order:
   1. Fix the root cause named in the report, not the symptom (step 6).
@@ -66,6 +69,7 @@ prompt: |
   - Original repro after the fix
   - Variants: fixed (test) / listed (`file:line`)
   - Data impact per fixed variant
+  - SQL: none | each query, migration, index, or transaction boundary you wrote, changed, or ran (`file:line` or statement): plan checked (trimmed output), plan not run (why), no plan needed (why), or awaiting approval (statement, environment, why); also, for an optimization, before/after numbers; for a migration, how it stays safe on a large live table and in a rolling deploy; for an index, the queries it serves; for a transaction boundary, the isolation level and why
   - Suite and build: command → result
   - Not verified: [list | none]
 ```
